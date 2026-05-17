@@ -1,0 +1,76 @@
+ShopEasy Reflection Report
+
+This project showed me that the value of testing is not only in finding obvious
+bugs, but also in making the intended behavior of a system precise. The starter
+code was generally well behaved, so several techniques confirmed correctness
+rather than exposing a dramatic defect. Specification-based tests for
+PriceCalculator did not reveal a formula bug, but they forced me to test the
+real input space instead of only a happy path: zero prices, ordinary values,
+large values, and the 0 and 100 percent boundaries for both discount and tax.
+That made the mathematical contract of the class explicit.
+
+Structural testing was the first technique that revealed a concrete behavior I
+would not have noticed from the Javadoc alone. While covering ShoppingCart, a
+toString assertion failed because the JVM locale on my machine formats 3.00 as
+3,00. The calculation itself was correct, but the representation is
+environment-sensitive, which is a useful quality risk to discover. Coverage also
+made hidden branches visible: adding a new product and re-adding the same product
+are different paths, and updateQuantity has separate valid, invalid, and
+not-found outcomes. After adding targeted tests and centralizing the repeated
+invariant assertion into one helper, ShoppingCart reached 100 percent line
+coverage, 100 percent method coverage, and 84 percent branch coverage in the
+final JaCoCo run, which satisfies the required threshold while keeping the
+contract code cleaner.
+
+Design by Contract was especially useful for clarifying intent. The most
+interesting finding was an ambiguity between a simplified requirement and the
+actual design: adding an item does not always increase cart size, because adding
+the same product id merges quantities into the existing line. I therefore wrote
+the post-condition to require either a new line for a new product or a quantity
+increase for an existing product, which matches the implementation rather than
+punishing correct behavior. The contracts also made invalid inputs explicit:
+negative base prices, discount rates outside 0..100, and null products now fail
+immediately with AssertionError when assertions are enabled.
+
+Property-based testing did not find a failing case, but it offered the strongest
+confidence per line of test code. Four compact properties checked thousands of
+generated examples: final prices stay non-negative, zero discount plus zero tax
+is an identity transformation, larger discounts never increase the final price,
+and adding two distinct products in either order yields the same cart total. It
+also helped me avoid a tempting but false property: repeated calls to
+applyDiscount do not compound, because that method always recomputes from the raw
+cart total rather than mutating stored prices.
+
+Mock-based testing isolated OrderProcessor from external dependencies. By
+mocking InventoryService and PaymentGateway, I could deterministically force the
+happy path, inventory failure, payment failure, and partial-availability cases
+without needing a real warehouse database or moving real money. The tests showed
+that checkout is intentionally all-or-nothing and that payment is never attempted
+after an inventory failure. Mocking is powerful because it makes rare and costly
+states easy to reproduce, but it also hides integration problems: these tests do
+not prove that a real inventory adapter, payment provider, serialization format,
+timeout policy, or network retry strategy works correctly. Mocking becomes a bad
+idea when the mock starts duplicating the implementation or when the risky part
+of the system is the boundary being mocked away.
+
+Mutation testing added another useful lens. PIT generated 71 mutants, killed 52,
+and reported 73 percent mutation coverage with 83 percent test strength among
+covered mutants. Two surviving boundary mutants in Product were particularly
+instructive: changing the constructor checks around zero unitPrice and zero
+stockQuantity survived because no test explicitly states that zero is valid for
+those fields. Tests that construct Product with unitPrice = 0 and stockQuantity =
+0 and assert successful creation would kill those mutants. Similar zero-boundary
+survivors appeared in CartItem, showing that direct boundary tests for value
+objects would improve the suite even when higher-level cart tests already pass.
+
+In terms of the testing pyramid, this project is intentionally bottom-heavy. It
+contains fast unit tests, property tests, and mock-based unit tests, which is a
+good base because they are cheap to run and localize failures well. What is
+missing are integration tests that connect OrderProcessor to real service
+implementations, and end-to-end tests that exercise a complete checkout flow
+through a public interface. If I had one more week, I would add those integration
+tests first, then strengthen tests around money precision and object
+immutability. In particular, Order exposes an unmodifiable list but still stores
+mutable CartItem objects, so its claim of immutability deserves closer scrutiny.
+That next layer would make the suite not just broad, but honest about the places
+where real systems usually crack.

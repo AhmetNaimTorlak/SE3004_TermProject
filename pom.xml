@@ -103,6 +103,11 @@
                     <targetTests>
                         <param>shopeasy.*</param>
                     </targetTests>
+                    <!-- PIT must not inherit Surefire's late @{argLine} token. -->
+                    <parseSurefireConfig>false</parseSurefireConfig>
+                    <jvmArgs>
+                        <jvmArg>-ea</jvmArg>
+                    </jvmArgs>
                     <outputFormats>
                         <outputFormat>HTML</outputFormat>
                     </outputFormats>

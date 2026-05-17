@@ -32,17 +32,25 @@ public class ShoppingCart {
      * @param quantity number of units to add (must be > 0)
      */
     public void addItem(Product product, int quantity) {
-        // TODO (Task 3): add assert pre-condition here
+        assert product != null : "product must not be null";
+        assert quantity > 0 : "quantity must be > 0";
+
+        int previousCount = itemCount();
 
         for (CartItem item : items) {
             if (item.getProduct().getId().equals(product.getId())) {
+                int previousQuantity = item.getQuantity();
                 item.setQuantity(item.getQuantity() + quantity);
-                // TODO (Task 3): add assert post-condition here
+                assert itemCount() == previousCount : "existing product must not create a new line";
+                assert item.getQuantity() == previousQuantity + quantity
+                        : "existing product quantity must increase";
+                assertInvariant();
                 return;
             }
         }
         items.add(new CartItem(product, quantity));
-        // TODO (Task 3): add assert post-condition here
+        assert itemCount() == previousCount + 1 : "new product must create one new line";
+        assertInvariant();
     }
 
     /**
@@ -53,6 +61,7 @@ public class ShoppingCart {
      */
     public void removeItem(String productId) {
         items.removeIf(item -> item.getProduct().getId().equals(productId));
+        assertInvariant();
     }
 
     /**
@@ -67,6 +76,7 @@ public class ShoppingCart {
         for (CartItem item : items) {
             if (item.getProduct().getId().equals(productId)) {
                 item.setQuantity(quantity);
+                assertInvariant();
                 return;
             }
         }
@@ -79,19 +89,21 @@ public class ShoppingCart {
      * between calls (i.e., calling this method twice with 10% does not compound discounts).
      *
      * <p><em>Pre-condition (Task 3):</em> {@code 0 <= discountRate <= 100}<br>
-     * <em>Post-condition (Task 3):</em> returned value <= {@link #total()} when
+     * <em>Post-condition (Task 3):</em> returned value &lt;= {@link #total()} when
      * {@code discountRate > 0}.
      *
      * @param discountRate percentage discount to apply, in [0, 100]
      * @return the total after applying the discount
      */
     public double applyDiscount(double discountRate) {
-        // TODO (Task 3): add assert pre-condition here
+        assert discountRate >= 0 && discountRate <= 100 : "discountRate must be in [0, 100]";
 
         double rawTotal = total();
         double discounted = rawTotal - (rawTotal * discountRate / 100);
 
-        // TODO (Task 3): add assert post-condition here
+        assert discountRate == 0 || discounted <= rawTotal
+                : "positive discounts must not increase the total";
+        assertInvariant();
         return discounted;
     }
 
@@ -127,10 +139,16 @@ public class ShoppingCart {
      */
     public void clear() {
         items.clear();
+        assertInvariant();
     }
 
     @Override
     public String toString() {
         return String.format("ShoppingCart{items=%d, total=%.2f}", items.size(), total());
+    }
+
+    /** Centralized invariant check used after every state-changing cart operation. */
+    private void assertInvariant() {
+        assert total() >= 0 : "cart total must remain non-negative";
     }
 }

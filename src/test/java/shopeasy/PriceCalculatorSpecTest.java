@@ -143,4 +143,21 @@ class PriceCalculatorSpecTest {
         assertThat(result).isCloseTo(expected, within(0.001));
     }
 
+    /** Invalid partitions: values outside the specified domain violate the calculator contract. */
+    @ParameterizedTest(name = "base={0}, disc={1}%, tax={2}% is invalid")
+    @CsvSource({
+            "-0.01,  10.0,  20.0",
+            "100.0, -0.01,  20.0",
+            "100.0, 100.1,  20.0",
+            "100.0,  10.0, -0.01",
+            "100.0,  10.0, 100.1"
+    })
+    void invalidInputsViolateTheSpecifiedDomain(
+            double basePrice,
+            double discountRate,
+            double taxRate) {
+        assertThatThrownBy(() -> calculator.calculate(basePrice, discountRate, taxRate))
+                .isInstanceOf(AssertionError.class);
+    }
+
 }
